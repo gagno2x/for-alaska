@@ -25,7 +25,7 @@ import {
   IconEye,
 } from './components/Icons'
 import { EXPRESSIONS, type ExpressionId } from './character/expressions'
-import { BLINDFOLD_BACK, HERO_NAME, INTRO, REVEAL_AFTER, type ActionId, type Line } from './engine/dialogue'
+import { BLINDFOLD_BACK, EYES_BACK, HERO_NAME, INTRO, REVEAL_AFTER, type ActionId, type Line } from './engine/dialogue'
 import { SPECIALS, moodLabel, useReactions, type Effect, type SpecialId } from './engine/useReactions'
 import { sound } from './audio/sound'
 
@@ -73,6 +73,8 @@ export default function App() {
   revealRef.current = reveal
   const pendingReveal = useRef(false)
   const revealCount = useRef(0)
+  // the blindfold scene exists only when the illustrations are supplied
+  const hasBlindfold = assets.status === 'ready'
   const revealBusy = reveal === 'removing' || reveal === 'flash' || reveal === 'closeup'
 
   const { state, act, reset, discover } = useReactions()
@@ -211,7 +213,7 @@ export default function App() {
     if (phase !== 'play' || revealBusy) return
     setReveal('none')
     sound.click()
-    say(BLINDFOLD_BACK)
+    say(hasBlindfold ? BLINDFOLD_BACK : EYES_BACK)
   }
 
   /* --------------------------- interactions ------------------------ */
@@ -400,11 +402,11 @@ export default function App() {
                       ))}
                       <div className="min-[420px]:col-span-2">
                         {reveal === 'revealed' ? (
-                          <ActionButton index={6} label="Надень повязку обратно" hint="на сегодня хватит" icon={<IconEye />} onClick={coverEyes} variant="special" />
+                          <ActionButton index={6} label={hasBlindfold ? 'Надень повязку обратно' : 'Верни обычный взгляд'} hint="на сегодня хватит" icon={<IconEye />} onClick={coverEyes} variant="special" />
                         ) : (
                           <ActionButton
                             index={6}
-                            label={`${HERO_NAME}, сними повязку...`}
+                            label={hasBlindfold ? `${HERO_NAME}, сними повязку...` : `${HERO_NAME}, открой глаза...`}
                             hint={revealBusy ? 'смотри внимательно' : 'особый момент'}
                             icon={<IconEye />}
                             onClick={() => handle('reveal')}

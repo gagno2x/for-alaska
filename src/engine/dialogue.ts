@@ -88,7 +88,7 @@ export const LINES: Record<Exclude<ActionId, 'again'>, Line[]> = {
   reveal: [
     L('playful', 'Хм? Аляска, неужели тебе так интересно посмотреть мне в глаза?'),
     L('smug', 'Опять? Кажется, кто-то подсел на мои глаза. Ну ладно...'),
-    L('confident', 'Повязку? Хорошо. Но смотри внимательно — второго такого раза может и не быть.'),
+    L('confident', 'Хорошо. Но смотри внимательно — второго такого раза может и не быть.'),
     L('wink', 'Только потому, что просишь ты. Остальным я отказываю.'),
   ],
   secret: [
@@ -143,6 +143,9 @@ export const REVEAL_AFTER: Line[] = [
 ]
 
 export const BLINDFOLD_BACK: Line = L('confident', 'Ладно-ладно, повязку обратно. Мои глаза — только по особым случаям.')
+
+/** Used instead of BLINDFOLD_BACK when the character has no blindfold illustrations. */
+export const EYES_BACK: Line = L('confident', 'Ладно, хватит сиять. Такой взгляд — только по особым случаям.')
 
 export const FINALE: string[] = [
   'Аляска, ну вот и всё. 100%.',

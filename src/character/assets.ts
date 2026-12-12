@@ -110,15 +110,31 @@ export function resolveSlot(urls: Partial<Record<Slot, string>>, slot: Slot): st
 
 const BASE = `${import.meta.env.BASE_URL}gojo/`
 
-function preload(file: string): Promise<string | null> {
+function loadOne(url: string): Promise<string | null> {
   return new Promise((resolve) => {
-    const url = /^(https?:|data:|\/)/.test(file) ? file : BASE + file
     const img = new Image()
     img.decoding = 'async'
     img.onload = () => (img.decode ? img.decode().catch(() => undefined) : Promise.resolve()).then(() => resolve(url))
     img.onerror = () => resolve(null)
     img.src = url
   })
+}
+
+const EXTS = ['webp', 'png', 'jpg', 'jpeg']
+
+/** Loads a file; if it is missing, tries the same name with the other common extensions. */
+async function preload(file: string): Promise<string | null> {
+  const url = /^(https?:|data:|\/)/.test(file) ? file : BASE + file
+  const first = await loadOne(url)
+  if (first) return first
+  const m = url.match(/^(.*)\.(webp|png|jpe?g)$/i)
+  if (!m) return null
+  for (const ext of EXTS) {
+    if (ext === m[2].toLowerCase()) continue
+    const alt = await loadOne(`${m[1]}.${ext}`)
+    if (alt) return alt
+  }
+  return null
 }
 
 export function useGojoAssets(): GojoAssets {

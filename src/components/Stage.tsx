@@ -101,7 +101,7 @@ export function Stage({ expression, talking, visible, effect, effectKey, finale,
   }
   // map eye points through the camera so the glow stays on the eyes
   const camPt = ([x, y]: Point): Point => [camera.ox + (x - camera.ox) * camera.scale, camera.oy + (y - camera.oy) * camera.scale]
-  const svgExpression: ExpressionId = reveal === 'none' ? expression : reveal === 'removing' ? 'thinking' : 'sixeyes'
+  const svgExpression: ExpressionId = reveal === 'none' ? expression : reveal === 'removing' ? 'warm' : 'sixeyes'
   const dim = reveal === 'removing' ? 0.35 : reveal === 'flash' ? 0.15 : reveal === 'closeup' ? 0.55 : 0
 
   return (
