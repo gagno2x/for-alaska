@@ -18,6 +18,6 @@ npm install
 npm run dev
 ```
 
-Сборка: `npm run build`. При каждом пуше в `main` сайт автоматически публикуется на GitHub Pages.
+Сборка: `npm run build`. Публикация на GitHub Pages: `npm run deploy` (собирает сайт и отправляет `dist` в ветку `gh-pages`).
 
 Стек: React, TypeScript, Tailwind CSS v4, Framer Motion, Vite.
