@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Background } from './components/Background'
-import { Stage } from './components/Stage'
+import { Stage, type RevealPhase } from './components/Stage'
+import { useGojoAssets } from './character/assets'
 import { DialogueBubble } from './components/Dialogue'
 import { ActionButton } from './components/ActionButton'
 import { StatusPanel } from './components/StatusPanel'
@@ -21,9 +22,10 @@ import {
   IconSound,
   IconSpark,
   IconTease,
+  IconEye,
 } from './components/Icons'
 import { EXPRESSIONS, type ExpressionId } from './character/expressions'
-import { INTRO, type ActionId, type Line } from './engine/dialogue'
+import { BLINDFOLD_BACK, HERO_NAME, INTRO, REVEAL_AFTER, type ActionId, type Line } from './engine/dialogue'
 import { SPECIALS, moodLabel, useReactions, type Effect, type SpecialId } from './engine/useReactions'
 import { sound } from './audio/sound'
 
@@ -35,7 +37,7 @@ const IDLE_LINES: Line[] = [
   { expr: 'disappointed', text: 'Аляска-а-а... Нажми что-нибудь, мне одиноко.' },
 ]
 
-const ACTIONS: { id: Exclude<ActionId, 'poke' | SpecialId>; label: string; hint: string; icon: ReactNode }[] = [
+const ACTIONS: { id: Exclude<ActionId, 'poke' | 'reveal' | SpecialId>; label: string; hint: string; icon: ReactNode }[] = [
   { id: 'smile', label: 'Улыбнись Аляске', hint: 'особая улыбка', icon: <IconSmile /> },
   { id: 'cheer', label: 'Развесели меня', hint: 'шутки и обаяние', icon: <IconSpark /> },
   { id: 'react', label: 'Покажи свою реакцию', hint: 'случайная эмоция', icon: <IconMask /> },
@@ -63,6 +65,15 @@ export default function App() {
   const [music, setMusic] = useState(false)
   const [finaleSeen, setFinaleSeen] = useState(false)
   const [introStep, setIntroStep] = useState(-1)
+  const [reveal, setReveal] = useState<RevealPhase>('none')
+  const [removingIndex, setRemovingIndex] = useState(0)
+  const assets = useGojoAssets()
+  const calibrate = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('calibrate')
+  const revealRef = useRef<RevealPhase>('none')
+  revealRef.current = reveal
+  const pendingReveal = useRef(false)
+  const revealCount = useRef(0)
+  const revealBusy = reveal === 'removing' || reveal === 'flash' || reveal === 'closeup'
 
   const { state, act, reset, discover } = useReactions()
   const timers = useRef<number[]>([])
@@ -97,6 +108,8 @@ export default function App() {
   const startIntro = useCallback(() => {
     clearTimers()
     pendingFinale.current = false
+    pendingReveal.current = false
+    setReveal('none')
     setPhase('intro')
     setLine(null)
     setIntroStep(-1)
@@ -124,10 +137,16 @@ export default function App() {
       return
     }
     if (phase === 'play') {
+      if (pendingReveal.current) {
+        pendingReveal.current = false
+        runReveal()
+        return
+      }
       if (pendingFinale.current) {
         pendingFinale.current = false
         later(() => {
           setPhase('finale')
+          setReveal('none')
           setExpression('finale')
           setEffect('hug')
           setEffectKey((k) => k + 1)
@@ -139,6 +158,7 @@ export default function App() {
       // drift back to a resting face after a while
       window.clearTimeout(restTimer.current)
       restTimer.current = window.setTimeout(() => {
+        if (revealRef.current !== 'none') return
         setExpression(state.mood >= 80 ? 'confident' : 'neutral')
       }, 7000)
       // gentle nudge when nothing happens
@@ -159,12 +179,54 @@ export default function App() {
     setPhase('play')
   }
 
+  /* ------------------------ blindfold reveal ------------------------ */
+  // Hand rises → blindfold slides off (removing frames) → flash → Six Eyes close-up → revealed.
+  const runReveal = () => {
+    const frames = assets.status === 'ready' ? Math.max(1, assets.removing.length) : 2
+    const step = 780
+    setReveal('removing')
+    setRemovingIndex(0)
+    sound.hug()
+    for (let i = 1; i < frames; i++) later(() => setRemovingIndex(i), step * i)
+    const tFlash = step * frames + 250
+    later(() => {
+      setReveal('flash')
+      setBurst((b) => b + 1)
+      sound.chime()
+    }, tFlash)
+    later(() => {
+      setReveal('closeup')
+      setExpression('sixeyes')
+      discover('sixeyes')
+    }, tFlash + 650)
+    later(() => {
+      setReveal('revealed')
+      const after = revealCount.current === 0 ? REVEAL_AFTER[0] : REVEAL_AFTER[1 + Math.floor(Math.random() * (REVEAL_AFTER.length - 1))]
+      revealCount.current += 1
+      say(after)
+    }, tFlash + 650 + 3000)
+  }
+
+  const coverEyes = () => {
+    if (phase !== 'play' || revealBusy) return
+    setReveal('none')
+    sound.click()
+    say(BLINDFOLD_BACK)
+  }
+
   /* --------------------------- interactions ------------------------ */
   const handle = (action: ActionId) => {
-    if (phase !== 'play') return
+    if (phase !== 'play' || revealBusy) return
     window.clearTimeout(restTimer.current)
     window.clearTimeout(idleTimer.current)
+    const isReveal = action === 'reveal' || (action === 'again' && state.lastAction === 'reveal')
+    // any other interaction puts the blindfold back on first
+    if (!isReveal && reveal === 'revealed') setReveal('none')
     const r = act(action, expression)
+    if (isReveal) {
+      setReveal('none')
+      pendingReveal.current = true
+    }
     say(r.line)
     setEffect(r.effect)
     setEffectKey((k) => k + 1)
@@ -281,7 +343,7 @@ export default function App() {
 
           <main className="relative z-10 mx-auto grid max-w-7xl items-center gap-6 px-4 pb-10 pt-2 sm:px-8 lg:min-h-[calc(100svh-5rem)] lg:grid-cols-[1.12fr_1fr] lg:gap-10">
             {/* ---------- left: character + dialogue ---------- */}
-            <section aria-label="Сора" className="flex flex-col items-center">
+            <section aria-label={HERO_NAME} className="flex flex-col items-center">
               <Stage
                 expression={expression}
                 talking={talking}
@@ -291,6 +353,10 @@ export default function App() {
                 finale={phase === 'finale'}
                 canPoke={phase === 'play'}
                 onPoke={() => handle('poke')}
+                assets={assets}
+                reveal={reveal}
+                removingIndex={removingIndex}
+                calibrate={calibrate}
               />
               <div className="relative z-10 -mt-10 w-full max-w-xl sm:-mt-14">
                 <DialogueBubble
@@ -303,8 +369,13 @@ export default function App() {
               </div>
               {phase === 'play' && state.interactions === 0 && (
                 <motion.p initial={{ opacity: 0 }} animate={{ opacity: 0.7 }} transition={{ delay: 1 }} className="mt-3 text-center text-xs text-[#88a9cf]">
-                  Подсказка: можно просто нажать на Сору
+                  Подсказка: можно просто нажать на {HERO_NAME}
                 </motion.p>
+              )}
+              {import.meta.env.DEV && assets.status === 'none' && (
+                <p className="mt-3 max-w-md rounded-xl border border-dashed border-[#5fd4ff]/40 px-3 py-2 text-center text-xs text-[#9ccbee]">
+                  Иллюстрации не найдены — показан запасной персонаж. Положи картинки в <code>public/gojo/</code> (см. README там же). Это сообщение видно только в режиме разработки.
+                </p>
               )}
             </section>
 
@@ -325,16 +396,31 @@ export default function App() {
                     </h2>
                     <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
                       {ACTIONS.map((a, i) => (
-                        <ActionButton key={a.id} index={i} label={a.label} hint={a.hint} icon={a.icon} onClick={() => handle(a.id)} disabled={phase !== 'play'} />
+                        <ActionButton key={a.id} index={i} label={a.label} hint={a.hint} icon={a.icon} onClick={() => handle(a.id)} disabled={phase !== 'play' || revealBusy} />
                       ))}
                       <div className="min-[420px]:col-span-2">
+                        {reveal === 'revealed' ? (
+                          <ActionButton index={6} label="Надень повязку обратно" hint="на сегодня хватит" icon={<IconEye />} onClick={coverEyes} variant="special" />
+                        ) : (
+                          <ActionButton
+                            index={6}
+                            label={`${HERO_NAME}, сними повязку...`}
+                            hint={revealBusy ? 'смотри внимательно' : 'особый момент'}
+                            icon={<IconEye />}
+                            onClick={() => handle('reveal')}
+                            disabled={phase !== 'play' || revealBusy}
+                            variant="special"
+                          />
+                        )}
+                      </div>
+                      <div className="min-[420px]:col-span-2">
                         <ActionButton
-                          index={6}
+                          index={7}
                           label="Ещё раз!"
                           hint={state.lastAction ? 'то же самое, но по-новому' : 'удиви меня'}
                           icon={<IconRepeat />}
                           onClick={() => handle('again')}
-                          disabled={phase !== 'play'}
+                          disabled={phase !== 'play' || revealBusy}
                           variant="special"
                         />
                       </div>
@@ -349,13 +435,13 @@ export default function App() {
                         return (
                           <ActionButton
                             key={sp.id}
-                            index={7 + i}
+                            index={8 + i}
                             label={sp.title}
                             icon={SPECIAL_ICON[sp.id]}
                             onClick={() => handle(sp.id)}
                             locked={locked}
                             lockText={`после ${sp.at} взаимодействий`}
-                            disabled={phase !== 'play'}
+                            disabled={phase !== 'play' || revealBusy}
                             variant="special"
                           />
                         )

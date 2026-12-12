@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "deploy": "npm run build && node scripts/deploy.mjs"
+    "deploy": "npm run build && node scripts/deploy.mjs",
+    "check-assets": "node scripts/check-assets.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",

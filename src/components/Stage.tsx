@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useAnimationControls } from 'framer-motion'
 import { Character } from '../character/Character'
 import { EXPRESSIONS, type ExpressionId } from '../character/expressions'
+import { ImageCharacter, type Camera } from '../character/ImageCharacter'
+import { EXPR_TO_SLOT, resolveSlot, type GojoAssets, type Point } from '../character/assets'
 import type { Effect } from '../engine/useReactions'
+import { HERO_NAME } from '../engine/dialogue'
+
+export type RevealPhase = 'none' | 'removing' | 'flash' | 'closeup' | 'revealed'
 
 interface Props {
   expression: ExpressionId
@@ -13,9 +18,16 @@ interface Props {
   finale: boolean
   onPoke: () => void
   canPoke: boolean
+  assets: GojoAssets
+  reveal: RevealPhase
+  removingIndex: number
+  calibrate: boolean
 }
 
-export function Stage({ expression, talking, visible, effect, effectKey, finale, onPoke, canPoke }: Props) {
+const mid = (e: [Point, Point]): Point => [(e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2]
+
+export function Stage({ expression, talking, visible, effect, effectKey, finale, onPoke, canPoke, assets, reveal, removingIndex, calibrate }: Props) {
+  const [calib, setCalib] = useState<{ x: number; y: number }[]>([])
   const ref = useRef<HTMLDivElement>(null)
   const [look, setLook] = useState({ x: 0, y: 0 })
   const controls = useAnimationControls()
@@ -54,6 +66,43 @@ export function Stage({ expression, talking, visible, effect, effectKey, finale,
       void controls.start({ scale: [1, 1.035, 0.99, 1], y: [0, -6, 0], transition: { duration: 0.5 } })
     }
   }, [effectKey, effect, controls])
+
+  /* ---------------- which illustration to show ---------------- */
+  const useImages = assets.status === 'ready'
+  const { urls, removing, manifest } = assets
+  const hasCloseup = !!urls.sixeyes
+  let src: string | undefined
+  let fadeDur = 0.55
+  let camera: Camera = { scale: 1, ox: 0.5, oy: 0.4 }
+  let eyePts: [Point, Point] | null = null
+  const revealedEyes = mid(manifest.eyes.revealed)
+  if (useImages) {
+    if (reveal === 'removing') {
+      src = removing[Math.min(removingIndex, removing.length - 1)] ?? resolveSlot(urls, 'blindfold')
+      fadeDur = 0.38
+      camera = { scale: 1.06 + removingIndex * 0.03, ox: revealedEyes[0], oy: revealedEyes[1] }
+    } else if (reveal === 'flash') {
+      src = resolveSlot(urls, 'revealed')
+      fadeDur = 0.2
+      camera = { scale: 1.14, ox: revealedEyes[0], oy: revealedEyes[1] }
+      eyePts = urls.revealed ? manifest.eyes.revealed : manifest.eyes.sixeyes
+    } else if (reveal === 'closeup') {
+      src = hasCloseup ? urls.sixeyes : resolveSlot(urls, 'revealed')
+      fadeDur = 0.8
+      camera = hasCloseup ? { scale: 1.05, ox: 0.5, oy: 0.5 } : { scale: 1.7, ox: revealedEyes[0], oy: revealedEyes[1] }
+      eyePts = hasCloseup ? manifest.eyes.sixeyes : manifest.eyes.revealed
+    } else if (reveal === 'revealed') {
+      src = resolveSlot(urls, 'revealed')
+      eyePts = urls.revealed ? manifest.eyes.revealed : manifest.eyes.sixeyes
+    } else {
+      src = resolveSlot(urls, EXPR_TO_SLOT[expression])
+      if (EXPR_TO_SLOT[expression] === 'revealed') eyePts = urls.revealed ? manifest.eyes.revealed : manifest.eyes.sixeyes
+    }
+  }
+  // map eye points through the camera so the glow stays on the eyes
+  const camPt = ([x, y]: Point): Point => [camera.ox + (x - camera.ox) * camera.scale, camera.oy + (y - camera.oy) * camera.scale]
+  const svgExpression: ExpressionId = reveal === 'none' ? expression : reveal === 'removing' ? 'thinking' : 'sixeyes'
+  const dim = reveal === 'removing' ? 0.35 : reveal === 'flash' ? 0.15 : reveal === 'closeup' ? 0.55 : 0
 
   return (
     <div ref={ref} className="stage relative mx-auto aspect-[4/5] w-full max-w-[min(560px,62vh)] lg:max-w-[min(620px,74vh)]">
@@ -120,11 +169,88 @@ export function Stage({ expression, talking, visible, effect, effectKey, finale,
           onClick={canPoke ? onPoke : undefined}
           disabled={!canPoke}
           className="poke-target block h-full w-full rounded-[40%] outline-none disabled:cursor-default"
-          aria-label="Нажми на Сору — он отреагирует"
+          aria-label={`Нажми на ${HERO_NAME} — он отреагирует`}
         >
-          <Character expression={expression} talking={talking} lookX={look.x} lookY={look.y} />
+          {useImages && src ? (
+            <ImageCharacter
+              src={src}
+              expression={reveal === 'none' ? expression : 'sixeyes'}
+              talking={talking}
+              lookX={reveal === 'closeup' ? 0 : look.x}
+              lookY={reveal === 'closeup' ? 0 : look.y}
+              focus={manifest.focus}
+              cutout={manifest.cutout}
+              camera={camera}
+              fade={fadeDur}
+            />
+          ) : assets.status === 'loading' ? (
+            <span className="absolute inset-[18%] animate-pulse rounded-full bg-[#5fd4ff]/10" aria-label="Загрузка" />
+          ) : (
+            <Character expression={svgExpression} talking={talking} lookX={look.x} lookY={look.y} />
+          )}
         </motion.button>
       </motion.div>
+
+      {/* ---------------- reveal scene layers ---------------- */}
+      <div
+        className="pointer-events-none absolute inset-[-10%] rounded-full"
+        style={{ background: 'radial-gradient(ellipse at 50% 42%, transparent 30%, rgba(1,3,10,.92) 75%)', opacity: dim, transition: 'opacity 1.2s ease' }}
+      />
+      <AnimatePresence>
+        {reveal === 'flash' && (
+          <motion.div
+            key="flash"
+            className="pointer-events-none absolute inset-[-25%] mix-blend-screen"
+            style={{ background: `radial-gradient(circle at ${50}% ${42}%, rgba(235,252,255,.95), rgba(95,212,255,.55) 18%, transparent 55%)` }}
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: [0, 1, 0], scale: [0.6, 1.1, 1.3] }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.9, ease: 'easeOut' }}
+          />
+        )}
+      </AnimatePresence>
+      {eyePts && useImages && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[40%]">
+          {eyePts.map((p, i) => {
+            const [x, y] = camPt(p)
+            const big = reveal === 'closeup'
+            return (
+              <span key={i} className="eye-glow" style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: big ? '30%' : '13%', animationDelay: `${i * 0.15}s` }}>
+                <i />
+              </span>
+            )
+          })}
+        </div>
+      )}
+      {reveal === 'closeup' && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          {Array.from({ length: 14 }).map((_, i) => (
+            <span key={i} className="reveal-ray" style={{ transform: `rotate(${i * (360 / 14)}deg)`, animationDelay: `${(i % 5) * 0.12}s` }} />
+          ))}
+        </div>
+      )}
+
+      {/* calibration helper: ?calibrate in the URL */}
+      {calibrate && (
+        <div
+          className="absolute inset-0 z-30"
+          style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.12) 1px, transparent 1px)', backgroundSize: '10% 10%' }}
+          onClick={(ev) => {
+            const r = ev.currentTarget.getBoundingClientRect()
+            const pt = { x: +((ev.clientX - r.left) / r.width).toFixed(3), y: +((ev.clientY - r.top) / r.height).toFixed(3) }
+            setCalib((c) => [...c.slice(-1), pt])
+          }}
+        >
+          {calib.map((c, i) => (
+            <span key={i} className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ff5f7e] ring-2 ring-white" style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%` }} />
+          ))}
+          <div className="absolute left-2 top-2 rounded-lg bg-black/80 px-3 py-2 font-mono text-xs text-white">
+            Кликни по левому, затем по правому глазу
+            <br />
+            {calib.length === 2 ? `[[${calib[0].x}, ${calib[0].y}], [${calib[1].x}, ${calib[1].y}]]` : '…'}
+          </div>
+        </div>
+      )}
 
       {/* floor glow that grounds the character */}
       <div className="pointer-events-none absolute bottom-0 left-1/2 h-16 w-[80%] -translate-x-1/2 rounded-[50%] bg-[#4cc6ff] opacity-20 blur-2xl" />

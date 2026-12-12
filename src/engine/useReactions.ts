@@ -67,8 +67,9 @@ const MOOD_DELTA: Record<Exclude<ActionId, 'again'>, number> = {
   pose: 6,
   snow: 8,
   secret: 10,
+  reveal: 9,
 }
-const PLAYFUL: Partial<Record<ActionId, number>> = { cheer: 12, tease: 14, poke: 8, react: 6 }
+const PLAYFUL: Partial<Record<ActionId, number>> = { cheer: 12, tease: 14, poke: 8, react: 6, reveal: 10 }
 
 const EFFECT: Record<Exclude<ActionId, 'again'>, Effect> = {
   smile: 'burst',
@@ -81,6 +82,7 @@ const EFFECT: Record<Exclude<ActionId, 'again'>, Effect> = {
   pose: 'pose',
   snow: 'snow',
   secret: 'hug',
+  reveal: 'burst',
 }
 
 export function moodLabel(s: ReactionState): string {
@@ -131,9 +133,11 @@ export function useReactions() {
 
       let line: Line
       let effect: Effect = EFFECT[base]
-      if (againStreak >= 3 && Math.random() < 0.75) {
+      if (againStreak >= 3 && base !== 'reveal' && Math.random() < 0.75) {
         line = pick('again', COMPLAIN_AGAIN)
         effect = 'shake'
+      } else if (base === 'reveal') {
+        line = s.lastAction === null || !s.discovered.includes('sixeyes') ? LINES.reveal[0] : pick('reveal', LINES.reveal.slice(1))
       } else if (streak >= 3 && base !== 'poke' && Math.random() < 0.7) {
         line = pick('repeat', COMPLAIN_REPEAT)
         effect = 'shake'

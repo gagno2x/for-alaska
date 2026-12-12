@@ -7,7 +7,7 @@ export interface Line {
 
 const L = (expr: ExpressionId, text: string): Line => ({ expr, text })
 
-export const HERO_NAME = 'Сора'
+export const HERO_NAME = 'Годжо'
 
 export const INTRO: Line[] = [
   L('thinking', 'О, кто это у нас здесь?..'),
@@ -16,7 +16,7 @@ export const INTRO: Line[] = [
   L('confident', 'Ну что ж, раз пришла — устраивайся поудобнее. Сегодня я весь твой.'),
 ]
 
-export type ActionId = 'smile' | 'cheer' | 'react' | 'compliment' | 'hug' | 'again' | 'tease' | 'poke' | 'pose' | 'snow' | 'secret'
+export type ActionId = 'smile' | 'cheer' | 'react' | 'compliment' | 'hug' | 'again' | 'tease' | 'poke' | 'pose' | 'snow' | 'secret' | 'reveal'
 
 export const LINES: Record<Exclude<ActionId, 'again'>, Line[]> = {
   smile: [
@@ -85,6 +85,12 @@ export const LINES: Record<Exclude<ActionId, 'again'>, Line[]> = {
     L('cheerful', 'Ты ведь знаешь, что снег красивее, когда смотришь на него вместе?'),
     L('warm', 'Пусть идёт. Тебе идёт зима, Аляска.'),
   ],
+  reveal: [
+    L('playful', 'Хм? Аляска, неужели тебе так интересно посмотреть мне в глаза?'),
+    L('smug', 'Опять? Кажется, кто-то подсел на мои глаза. Ну ладно...'),
+    L('confident', 'Повязку? Хорошо. Но смотри внимательно — второго такого раза может и не быть.'),
+    L('wink', 'Только потому, что просишь ты. Остальным я отказываю.'),
+  ],
   secret: [
     L('embarrassed', 'Ладно, секрет: я каждый раз рад, когда ты сюда возвращаешься.'),
     L('tender', 'Только тебе скажу: этот маленький мир построен ради одной улыбки. Твоей.'),
@@ -128,6 +134,16 @@ export const SMILE_HIGH_MOOD: Line[] = [
   L('starstruck', 'Настроение — сто из ста. Нет, двести. Спасибо тебе.'),
 ]
 
+/** Said once the eyes are revealed. The first one is always used the first time. */
+export const REVEAL_AFTER: Line[] = [
+  L('sixeyes', 'Ну что, Аляска? Довольна? Только для тебя.'),
+  L('sixeyes', 'Смотри, не растай. Я предупреждал.'),
+  L('sixeyes', 'Ну как? Говорил же — оно того стоит.'),
+  L('sixeyes', 'Знаешь, обычно я так не делаю. Ты — исключение.'),
+]
+
+export const BLINDFOLD_BACK: Line = L('confident', 'Ладно-ладно, повязку обратно. Мои глаза — только по особым случаям.')
+
 export const FINALE: string[] = [
   'Аляска, ну вот и всё. 100%.',
   'Знаешь, я мог бы ещё долго придумывать для тебя разные реакции, но, кажется, ты и так прекрасно знаешь, насколько ты особенная.',
@@ -141,6 +157,7 @@ export function countLines() {
     COMPLAIN_REPEAT.length +
     COMPLAIN_AGAIN.length +
     SURPRISE.length +
+    REVEAL_AFTER.length +
     SMILE_HIGH_MOOD.length
   )
 }

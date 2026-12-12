@@ -105,3 +105,10 @@ export const IconReplay = (p: SVGProps<SVGSVGElement>) => (
     <path d="M10.5 9v6l4.5-3z" fill="currentColor" stroke="none" />
   </svg>
 )
+export const IconEye = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="3.2" />
+    <path d="M12 2v1.5M5 4.5l1 1.2M19 4.5l-1 1.2" />
+  </svg>
+)

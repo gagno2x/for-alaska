@@ -73,6 +73,7 @@ export type ExpressionId =
   | 'thinking'
   | 'tender'
   | 'starstruck'
+  | 'sixeyes'
   | 'finale'
 
 const eye = (mode: EyeMode, lid = 0, lidTilt = 0, iris = 1): EyeState => ({ mode, lid, lidTilt, iris })
@@ -291,6 +292,19 @@ export const EXPRESSIONS: Record<ExpressionId, ExpressionDef> = {
     aura: { color: '#d6f4ff', intensity: 1 },
     motion: 'bounce',
   },
+  sixeyes: {
+    id: 'sixeyes',
+    label: 'снял повязку',
+    left: eye('wide', 0, 2, 1.08),
+    right: eye('wide', 0, 2, 1.08),
+    brow: { rot: -4, y: -4, rightRot: 6, rightY: -8 },
+    mouth: 'smirk',
+    extras: ['starEyes', 'shine'],
+    head: { tilt: -3, x: 0, y: -4 },
+    body: { y: -8, scale: 1.06, lean: -1 },
+    aura: { color: '#9fe8ff', intensity: 1 },
+    motion: 'float',
+  },
   finale: {
     id: 'finale',
     label: 'тепло смотрит на тебя',
@@ -324,4 +338,5 @@ export const COLLECTIBLE: ExpressionId[] = [
   'thinking',
   'tender',
   'starstruck',
+  'sixeyes',
 ]
